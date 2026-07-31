@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    LunaCast — main app Info.plist (excerpt)
+    ==========================================
+
+    Background capture rationale (iOS)
+    ----------------------------------
+    iOS does NOT let a foreground app keep capturing the screen after the
+    user backgrounds it. The only supported mechanism for system-wide
+    screen capture is a ReplayKit Broadcast Upload Extension.
+
+    In LunaCast, the flow is:
+      1. Main app calls RPSystemBroadcastPickerView with
+         `preferredExtension = "engr.luna.LunaCast.Broadcast"`.
+      2. User taps the LunaCast picker → iOS launches the extension
+         (a separate process, `LunaCastBroadcast.appex`) which
+         continues running when the user opens their Wi-Fi camera app.
+      3. The extension's SampleHandler receives H.264-ready
+         `CMSampleBuffer`s and forwards them to the LunaCast relay.
+
+    Because the *main* app itself does not need to keep capturing after
+    backgrounding, we do NOT set `UIBackgroundModes = voip` or
+    `background-processing`. Those would be misuse of the entitlements.
+
+    We DO include `audio` in `UIBackgroundModes` because the main app
+    also plays a "connection heartbeat" audio session while the user is
+    outside LunaCast — this keeps the WebSocket alive in the main app
+    when it acts as fallback ingest. If you rely solely on the extension,
+    you can drop it.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>LunaCast</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>engr.luna.LunaCast</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+
+    <!--
+      Usage strings.
+
+      NSMicrophoneUsageDescription is required if the ReplayKit extension
+      captures mic audio (SampleHandler receives .audioMic buffers when the
+      user toggles Mic in the broadcast picker). Without this the extension
+      is denied mic access.
+
+      NSCameraUsageDescription is NOT strictly required for LunaCast itself
+      because we do not open the camera — but many proprietary Wi-Fi camera
+      apps request it after we switch away, and some auditors flag missing
+      strings, so we ship a truthful one.
+    -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>LunaCast uses the microphone when you enable "Mic" during a broadcast so your voice is mixed into the Facebook Live feed.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>LunaCast does not use the camera itself. This permission is only requested when a third-party Wi-Fi camera app you launch asks LunaCast to relay its feed.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>LunaCast connects to the LunaCast relay on your local network to stream your screen to Facebook Live.</string>
+
+    <!--
+      UIBackgroundModes
+      -----------------
+      `audio` keeps the main app's AVAudioSession alive briefly while the
+      user switches away, so the WebSocket handshake to the relay does not
+      get suspended mid-negotiation. The ReplayKit extension itself does
+      NOT need this key — extensions have their own lifecycle.
+    -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+    </array>
+
+    <key>UILaunchStoryboardName</key>
+    <string>LaunchScreen</string>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+        <string>armv7</string>
+    </array>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UIViewControllerBasedStatusBarAppearance</key>
+    <false/>
+
+    <!--
+      App Transport Security
+      ----------------------
+      All LunaCast traffic is TLS. If you run the relay locally in dev with
+      `ws://`, add a narrow exception for that host only — never turn ATS
+      off globally.
+    -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <false/>
+    </dict>
+</dict>
+</plist>

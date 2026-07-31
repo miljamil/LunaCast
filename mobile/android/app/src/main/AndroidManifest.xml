@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    LunaCast — AndroidManifest.xml
+    ================================
+    Background-capable screen broadcast for Method 1 (OS-Level Screen Broadcast Relay).
+
+    Permission model
+    ----------------
+    * INTERNET
+        Required to open the WebSocket to the LunaCast relay.
+
+    * FOREGROUND_SERVICE (API 28+)
+        Base permission to run any foreground service. Without this, the
+        MediaProjection-backed capture service cannot be started.
+
+    * FOREGROUND_SERVICE_MEDIA_PROJECTION (API 34 / Android 14+)
+        Type-specific permission that Android 14 now REQUIRES for any FGS
+        whose foregroundServiceType is `mediaProjection`. Missing this
+        permission causes a SecurityException at startForeground() time.
+
+    * POST_NOTIFICATIONS (API 33+ / Android 13+)
+        The foreground service must display a persistent notification.
+        Without this runtime permission, the notification will not show,
+        which prevents the FGS from starting on Android 14+.
+
+    * RECORD_AUDIO
+        Only required when the user opts into mic mixing OR when we capture
+        device audio via MediaProjection.AudioPlaybackCaptureConfiguration
+        (which itself needs RECORD_AUDIO as of Android 10+).
+
+    * WAKE_LOCK
+        The capture service acquires a partial wake lock so encoding
+        continues while the screen is off in edge cases (e.g. user briefly
+        locks the device between camera-app switches).
+
+    Service declaration
+    -------------------
+    <service ... android:foregroundServiceType="mediaProjection">
+        The `mediaProjection` type is what allows the service to hold the
+        MediaProjection token after the user backgrounds LunaCast to open
+        their proprietary Wi-Fi camera app. This is the mechanism that
+        actually enables "background capture".
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="engr.luna.lunacast">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application
+        android:name=".MainApplication"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:label="@string/app_name"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            LunaCast background capture service.
+            The `mediaProjection` foregroundServiceType is required for any
+            FGS that holds a MediaProjection token on Android 10+, and is
+            strictly enforced on Android 14+.
+        -->
+        <service
+            android:name=".screencast.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+    </application>
+</manifest>
